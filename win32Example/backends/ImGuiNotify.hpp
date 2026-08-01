@@ -254,10 +254,20 @@ public:
     };
 
     /**
+     * @brief Set the corner this toast notification is anchored to.
+     *
+     * @param position The position of the toast notification.
+     */
+    inline void setPosition(const ImGuiToastPos &position) {
+        IM_ASSERT(position < ImGuiToastPos::COUNT);
+        this->position = position;
+    }
+
+    /**
      * @brief Set the ImGui window flags for the notification.
      *
      * @param flags ImGui window flags to set.
-    */
+     */
     inline void setWindowFlags(const ImGuiWindowFlags& flags)
     {
         this->flags = flags;

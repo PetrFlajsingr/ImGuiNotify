@@ -254,10 +254,20 @@ public:
     };
 
     /**
+     * @brief Set the corner this toast notification is anchored to.
+     *
+     * @param position The position of the toast notification.
+     */
+    inline void setPosition(const ImGuiToastPos &position) {
+        IM_ASSERT(position < ImGuiToastPos::COUNT);
+        this->position = position;
+    }
+
+    /**
      * @brief Set the ImGui window flags for the notification.
      *
      * @param flags ImGui window flags to set.
-    */
+     */
     inline void setWindowFlags(const ImGuiWindowFlags& flags)
     {
         this->flags = flags;
@@ -864,7 +874,6 @@ namespace ImGui
                     SetCursorPosX(GetCursorPosX() + (GetWindowSize().x - GetCursorPosX()) * scale);
 
                     // If the button is pressed, we want to remove the notification.
-                    // Deferred: erasing here would dangle currentToast for the rest of this iteration.
                     if (Button(ICON_FA_XMARK))
                     {
                         expired.push_back((int)i);
@@ -910,7 +919,6 @@ namespace ImGui
             End();
         }
 
-        // Back to front, so the remaining indices stay valid
         for (int i = expired.Size - 1; i >= 0; --i)
         {
             RemoveNotification(expired[i]);
