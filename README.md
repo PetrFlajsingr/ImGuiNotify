@@ -10,6 +10,16 @@ Is a header-only wrapper made to create notifications with [Dear ImGui](https://
 > [!IMPORTANT]
 > Requires Dear ImGui docking branch with multi-viewport enabled for rendering outside the main viewport
 
+## Additions of this fork
+- `std::chrono::system_clock` is no longer used - `system_clock` is not guaranteed to increase.
+- Includes are configurable via macros - for custom include paths of imgui/font awesome.
+- STL includes can be compiled out for better modules compatibility.
+- Hovered toasts stay alive.
+- Anchors can be configured at runtime.
+- Big char buffers were replaced with `ImGuiTextBuffer`.
+- All `NOTIFY_` macro were prefixed with `IMGUI_`.
+- 
+
 ## Latest changes (v0.0.1, v0.0.2 & v0.0.3)
 ### Added
 - CMake support, see CMakeLists.txt for details
