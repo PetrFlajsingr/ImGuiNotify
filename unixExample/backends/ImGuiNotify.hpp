@@ -39,7 +39,11 @@
 
 #include IMGUI_NOTIFY_FONT_AWESOME_6_INCLUDE_PATH
 
-
+#if defined(__cpp_if_constexpr)
+#define IMGUI_NOTIFY_CONSTEXPR_IF if constexpr
+#else
+#define IMGUI_NOTIFY_CONSTEXPR_IF if
+#endif
 
 
 
@@ -65,6 +69,10 @@
 // Warning: Requires ImGui docking with multi-viewport enabled
 #ifndef IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
 #define IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW	true		// If true, the notifications will be rendered in the corner of the monitor, otherwise in the corner of the main window
+#endif
+
+#ifndef IMGUI_NOTIFY_DEFAULT_POS
+#define IMGUI_NOTIFY_DEFAULT_POS					ImGuiToastPos::BottomRight
 #endif
 
 /**
@@ -114,40 +122,100 @@ enum class ImGuiToastPos : uint8_t
     COUNT
 };
 
+
+/**
+ * @brief The rectangle toasts are laid out in.
+ */
+enum class ImGuiToastAnchor : uint8_t
+{
+    /// Monitor the main viewport sits on. Requires multiviewport. Default when IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW == true.
+    Monitor,
+    /// Work area of the main viewport.
+    MainViewport,
+    /// Work area of the viewport provided by the user.
+    Viewport,
+    /// Area of an ImGui window provided by the user.
+    Window,
+    COUNT
+};
+
+#if IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
+#define IMGUI_NOTIFY_DEFAULT_ANCHOR ImGuiToastAnchor::Monitor
+#else
+#define IMGUI_NOTIFY_DEFAULT_ANCHOR ImGuiToastAnchor::MainViewport
+#endif
+
+/**
+ * @brief Where and how the toast stack is laid out.
+ */
+struct ImGuiToastRenderConfig
+{
+    ImGuiToastAnchor    anchor = IMGUI_NOTIFY_DEFAULT_ANCHOR;
+
+    // Viewport ID when anchor is ImGuiToastAnchor::Viewport, window ID when it is ImGuiToastAnchor::Window.
+    ImGuiID             targetId = 0;
+
+    ImVec2              padding = ImVec2(IMGUI_NOTIFY_PADDING_X, IMGUI_NOTIFY_PADDING_Y);
+    float               spacing = IMGUI_NOTIFY_PADDING_MESSAGE_Y;
+
+    // Constrain toast size to the anchor area.
+    bool                constrainToAnchor = true;
+
+    // Hold a toast on screen while the cursor is hovering over it.
+    bool                pauseOnHover = true;
+};
+
+namespace ImGui
+{
+    // Default config used by RenderNotifications().
+    inline ImGuiToastRenderConfig notificationConfig;
+
+    // Applied to toasts on construction.
+    inline ImGuiToastPos defaultNotificationPos = IMGUI_NOTIFY_DEFAULT_POS;
+}
+
 /**
  * @brief A class for creating toast notifications with ImGui.
  */
 class ImGuiToast
 {
 private:
+    unsigned int                                id = 0;
     ImGuiWindowFlags							flags = IMGUI_NOTIFY_DEFAULT_TOAST_FLAGS;
 
     ImGuiToastType								type = ImGuiToastType::None;
-    char										title[IMGUI_NOTIFY_MAX_MSG_LENGTH];
-    char										content[IMGUI_NOTIFY_MAX_MSG_LENGTH];
+    ImGuiToastPos								position = ImGui::defaultNotificationPos;
+    ImGuiTextBuffer								title;
+    ImGuiTextBuffer								content;
 
     int											dismissTime = IMGUI_NOTIFY_DEFAULT_DISMISS;
-    std::chrono::system_clock::time_point		creationTime = std::chrono::system_clock::now();
+
+    double		                                creationTime = 0.0;
 
     std::function<void()>						onButtonPress = nullptr; // A lambda variable, which will be executed when button in notification is pressed
-    char 										buttonLabel[IMGUI_NOTIFY_MAX_MSG_LENGTH];
+    ImGuiTextBuffer 							buttonLabel;
+
+    static inline unsigned int                  nextToastId = 1;
 
 private:
     // Setters
 
     inline void setTitle(const char* format, va_list args)
     {
-        vsnprintf(this->title, sizeof(this->title), format, args);
+        this->title.clear();
+        this->title.appendfv(format, args);
     }
 
     inline void setContent(const char* format, va_list args)
     {
-        vsnprintf(this->content, sizeof(this->content), format, args);
+        this->content.clear();
+        this->content.appendfv(format, args);
     }
 
     inline void setButtonLabel(const char* format, va_list args)
     {
-        vsnprintf(this->buttonLabel, sizeof(this->buttonLabel), format, args);
+        this->buttonLabel.clear();
+        this->buttonLabel.appendfv(format, args);
     }
 
 public:
@@ -216,17 +284,46 @@ public:
         IMGUI_NOTIFY_FORMAT(this->setButtonLabel, format);
     }
 
+    /**
+     * @brief Postpone the dismissal of this toast.
+     *
+     * @param seconds How much longer to keep the toast around.
+     */
+    void delayDismiss(const float seconds)
+    {
+        this->creationTime += static_cast<double>(seconds);
+
+        // Bring fading out toast back
+        const float fadeOutStart = static_cast<float>(IMGUI_NOTIFY_FADE_IN_OUT_TIME) + static_cast<float>(this->dismissTime);
+        const float elapsed = getElapsedTime();
+
+        if (elapsed > fadeOutStart)
+        {
+            this->creationTime += static_cast<double>(elapsed - fadeOutStart) / 1000.0;
+        }
+    }
+
 public:
     // Getters
+
+    /**
+     * @brief Get the identifier of this toast, unique for as long as it is alive.
+     *
+     * @return unsigned int The identifier of the toast notification.
+     */
+    unsigned int getId() const
+    {
+        return this->id;
+    }
 
     /**
      * @brief Get the title of the toast notification.
      *
      * @return const char* The title of the toast notification.
      */
-    inline const char* getTitle()
+    inline const char* getTitle() const
     {
-        return this->title;
+        return this->title.c_str();
     };
 
     /**
@@ -234,9 +331,9 @@ public:
      *
      * @return const char* The default title of the toast notification.
      */
-    inline const char* getDefaultTitle()
+    inline const char* getDefaultTitle() const
     {
-        if (!strlen(this->title))
+        if (!strlen(this->title.c_str()))
         {
             switch (this->type)
             {
@@ -255,7 +352,7 @@ public:
             }
         }
 
-        return this->title;
+        return this->title.c_str();
     };
 
     /**
@@ -267,6 +364,16 @@ public:
     {
         return this->type;
     };
+
+    /**
+     * @brief Get the corner of the anchor rectangle this toast is pinned to.
+     *
+     * @return ImGuiToastPos The position of the toast notification.
+     */
+    ImGuiToastPos getPosition() const
+    {
+        return this->position;
+    }
 
     /**
      * @brief Get the color of the toast notification based on its type.
@@ -321,9 +428,9 @@ public:
      *
      * @return char* The content of the toast notification.
      */
-    inline char* getContent()
+    inline const char* getContent() const
     {
-        return this->content;
+        return this->content.c_str();
     };
 
     /**
@@ -332,9 +439,9 @@ public:
      * @return int64_t The elapsed time in milliseconds.
      * @throws An exception with the message "Unsupported platform" if the platform is not supported.
      */
-    inline std::chrono::nanoseconds getElapsedTime()
+    inline float getElapsedTime()
     {
-        return std::chrono::system_clock::now() - this->creationTime;
+        return (float)((ImGui::GetTime() - this->creationTime) * 1000.0);
     }
 
     /**
@@ -348,7 +455,7 @@ public:
      */
     inline ImGuiToastPhase getPhase()
     {
-        const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(getElapsedTime()).count();
+        const float elapsed = getElapsedTime();
 
         if (elapsed > IMGUI_NOTIFY_FADE_IN_OUT_TIME + this->dismissTime + IMGUI_NOTIFY_FADE_IN_OUT_TIME)
         {
@@ -374,15 +481,15 @@ public:
     inline float getFadePercent()
     {
         const ImGuiToastPhase phase = getPhase();
-        const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(getElapsedTime()).count();
+        const float elapsed = getElapsedTime();
 
         if (phase == ImGuiToastPhase::FadeIn)
         {
-            return ((float)elapsed / (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME) * IMGUI_NOTIFY_OPACITY;
+            return (elapsed / static_cast<float>(IMGUI_NOTIFY_FADE_IN_OUT_TIME)) * IMGUI_NOTIFY_OPACITY;
         } else
         if (phase == ImGuiToastPhase::FadeOut)
         {
-            return (1.f - (((float)elapsed - (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME - (float)this->dismissTime) / (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME)) * IMGUI_NOTIFY_OPACITY;
+            return (1.f - ((elapsed - static_cast<float>(IMGUI_NOTIFY_FADE_IN_OUT_TIME) - static_cast<float>(this->dismissTime)) / static_cast<float>(IMGUI_NOTIFY_FADE_IN_OUT_TIME))) * IMGUI_NOTIFY_OPACITY;
         }
 
         return 1.f * IMGUI_NOTIFY_OPACITY;
@@ -409,7 +516,7 @@ public:
     */
     inline const char* getButtonLabel()
     {
-        return this->buttonLabel;
+        return this->buttonLabel.c_str();
     }
 
 public:
@@ -425,13 +532,11 @@ public:
     {
         IM_ASSERT(type < ImGuiToastType::COUNT);
 
+        this->id = nextToastId++;
         this->type = type;
         this->dismissTime = dismissTime;
 
-        this->creationTime = std::chrono::system_clock::now();
-
-        memset(this->title, 0, sizeof(this->title));
-        memset(this->content, 0, sizeof(this->content));
+        this->creationTime = ImGui::GetTime();
     }
 
     /**
@@ -481,7 +586,6 @@ public:
 namespace ImGui
 {
     inline std::vector<ImGuiToast> notifications;
-
     /**
      * Inserts a new notification into the notification queue.
      * @param toast The notification to be inserted.
@@ -501,16 +605,129 @@ namespace ImGui
         notifications.erase(notifications.begin() + index);
     }
 
+    inline bool GetNotificationAnchorRect(const ImGuiToastRenderConfig& config, ImRect& outRect, ImGuiID& outViewportId)
+    {
+        outViewportId = 0;
+
+        switch (config.anchor)
+        {
+        case ImGuiToastAnchor::Window:
+        {
+            const ImGuiWindow* const window = FindWindowByID(config.targetId);
+
+            if (window == nullptr)
+            {
+                break;
+            }
+
+            if (window->Collapsed || window->Hidden || !window->WasActive)
+            {
+                return false;
+            }
+
+            outRect = window->InnerRect;
+            outViewportId = (window->Viewport != nullptr) ? window->Viewport->ID : 0;
+            return true;
+        }
+        case ImGuiToastAnchor::Viewport:
+        {
+            const ImGuiViewport* const viewport = FindViewportByID(config.targetId);
+
+            if (viewport == nullptr)
+            {
+                break;
+            }
+
+            outRect = ImRect(viewport->WorkPos, ImVec2(viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y));
+            outViewportId = viewport->ID;
+            return true;
+        }
+        case ImGuiToastAnchor::Monitor:
+        {
+            const ImGuiPlatformIO& platformIO = GetPlatformIO();
+            const short mainMonitorId = static_cast<ImGuiViewportP*>(GetMainViewport())->PlatformMonitor;
+
+            if (mainMonitorId < 0 || mainMonitorId >= platformIO.Monitors.Size)
+            {
+                break;
+            }
+
+            const ImGuiPlatformMonitor& monitor = platformIO.Monitors[mainMonitorId];
+
+            outRect = ImRect(monitor.WorkPos, ImVec2(monitor.WorkPos.x + monitor.WorkSize.x, monitor.WorkPos.y + monitor.WorkSize.y));
+            return true;
+        }
+        default:
+            break;
+        }
+
+        const ImGuiViewport* const mainViewport = GetMainViewport();
+
+        outRect = ImRect(mainViewport->WorkPos, ImVec2(mainViewport->WorkPos.x + mainViewport->WorkSize.x, mainViewport->WorkPos.y + mainViewport->WorkSize.y));
+        outViewportId = mainViewport->ID;
+        return true;
+    }
+
+    inline void GetNotificationPlacement(const ImGuiToastPos position, const ImRect& anchorRect, const ImVec2& padding, const float offset, ImVec2& outPos, ImVec2& outPivot)
+    {
+        const float left = anchorRect.Min.x + padding.x;
+        const float centerX = (anchorRect.Min.x + anchorRect.Max.x) * 0.5f;
+        const float right = anchorRect.Max.x - padding.x;
+
+        const float top = anchorRect.Min.y + padding.y + offset;
+        const float bottom = anchorRect.Max.y - padding.y - offset;
+        const float centerY = (anchorRect.Min.y + anchorRect.Max.y) * 0.5f + offset;
+
+        switch (position)
+        {
+        case ImGuiToastPos::TopLeft:
+            outPos = ImVec2(left, top);
+            outPivot = ImVec2(0.0f, 0.0f);
+            return;
+        case ImGuiToastPos::TopCenter:
+            outPos = ImVec2(centerX, top);
+            outPivot = ImVec2(0.5f, 0.0f);
+            return;
+        case ImGuiToastPos::TopRight:
+            outPos = ImVec2(right, top);
+            outPivot = ImVec2(1.0f, 0.0f);
+            return;
+        case ImGuiToastPos::BottomLeft:
+            outPos = ImVec2(left, bottom);
+            outPivot = ImVec2(0.0f, 1.0f);
+            return;
+        case ImGuiToastPos::BottomCenter:
+            outPos = ImVec2(centerX, bottom);
+            outPivot = ImVec2(0.5f, 1.0f);
+            return;
+        case ImGuiToastPos::Center:
+            outPos = ImVec2(centerX, centerY);
+            outPivot = ImVec2(0.5f, 0.5f);
+            return;
+        case ImGuiToastPos::BottomRight:
+        default:
+            outPos = ImVec2(right, bottom);
+            outPivot = ImVec2(1.0f, 1.0f);
+            return;
+        }
+    }
+
     /**
      * Renders all notifications in the notifications vector.
      * Each notification is rendered as a toast window with a title, content and an optional icon.
      * If a notification is expired, it is removed from the vector.
      */
-    inline void RenderNotifications()
+    inline void RenderNotifications(const ImGuiToastRenderConfig& config)
     {
-        const ImVec2 mainWindowSize = GetMainViewport()->Size;
+        ImRect anchorRect;
+        ImGuiID anchorViewportId = 0;
+        const bool anchorVisible = GetNotificationAnchorRect(config, anchorRect, anchorViewportId);
 
-        float height = 0.f;
+        float heights[static_cast<size_t>(ImGuiToastPos::COUNT)] = {};
+
+        ImVector<int> expired;
+
+        int renderedCount = 0;
 
         for (size_t i = 0; i < notifications.size(); ++i)
         {
@@ -519,16 +736,24 @@ namespace ImGui
             // Remove toast if expired
             if (currentToast->getPhase() == ImGuiToastPhase::Expired)
             {
-                RemoveNotification(static_cast<int>(i));
+                expired.push_back(static_cast<int>(i));
+                continue;
+            }
+
+            // Anchor window is off screen - keep ageing the toasts but draw nothing
+            if (!anchorVisible)
+            {
                 continue;
             }
 
             #if IMGUI_NOTIFY_RENDER_LIMIT > 0
-                if (i > IMGUI_NOTIFY_RENDER_LIMIT)
+                if (renderedCount >= IMGUI_NOTIFY_RENDER_LIMIT)
                 {
                     continue;
                 }
             #endif
+
+            ++renderedCount;
 
             // Get icon, title and other data
             const char* icon = currentToast->getIcon();
@@ -542,36 +767,34 @@ namespace ImGui
             textColor.w = opacity;
 
             // Generate new unique name for this toast
-            char windowName[50];
-            #ifdef _WIN32
-                sprintf_s(windowName, "##TOAST%d", (int)i);
-            #elif defined(__linux__) || defined(__EMSCRIPTEN__)
-                std::sprintf(windowName, "##TOAST%d", (int)i);
-            #elif defined (__APPLE__)
-                std::snprintf(windowName, 50, "##TOAST%d", (int)i);
-            #else
-                throw "Unsupported platform";
-            #endif
+            char windowName[32];
+            ImFormatString(windowName, IM_ARRAYSIZE(windowName), "##TOAST%u", currentToast->getId());
 
             //PushStyleColor(ImGuiCol_Text, textColor);
             SetNextWindowBgAlpha(opacity);
 
-            #if IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
-                short mainMonitorId = static_cast<ImGuiViewportP*>(GetMainViewport())->PlatformMonitor;
+            const ImGuiToastPos toastPos = currentToast->getPosition();
+            float& height = heights[static_cast<size_t>(toastPos)];
 
-                ImGuiPlatformIO& platformIO = GetPlatformIO();
-                ImGuiPlatformMonitor& monitor = platformIO.Monitors[mainMonitorId];
+            ImVec2 toastWindowPos;
+            ImVec2 toastWindowPivot;
+            GetNotificationPlacement(toastPos, anchorRect, config.padding, height, toastWindowPos, toastWindowPivot);
 
-                // Set notification window position to bottom right corner of the monitor
-                SetNextWindowPos(ImVec2(monitor.WorkPos.x + monitor.WorkSize.x - IMGUI_NOTIFY_PADDING_X, monitor.WorkPos.y + monitor.WorkSize.y - IMGUI_NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
-            #else
-                // Set notification window position to bottom right corner of the main window, considering the main window size and location in relation to the display
-                ImVec2 mainWindowPos = GetMainViewport()->Pos;
-                SetNextWindowPos(ImVec2(mainWindowPos.x + mainWindowSize.x - IMGUI_NOTIFY_PADDING_X, mainWindowPos.y + mainWindowSize.y - IMGUI_NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
-            #endif
+            // Pin the toast into the anchor's viewport
+            if (anchorViewportId != 0)
+            {
+                SetNextWindowViewport(anchorViewportId);
+            }
+
+            SetNextWindowPos(toastWindowPos, ImGuiCond_Always, toastWindowPivot);
+
+            if (config.constrainToAnchor)
+            {
+                SetNextWindowSizeConstraints(ImVec2(0.0f, 0.0f), ImVec2(ImMax(1.0f, anchorRect.GetWidth() - config.padding.x * 2.0f), ImMax(1.0f, anchorRect.GetHeight() - config.padding.y * 2.0f)));
+            }
 
             // Set notification window flags
-            if (!IMGUI_NOTIFY_USE_DISMISS_BUTTON && currentToast->getOnButtonPress() == nullptr)
+            IMGUI_NOTIFY_CONSTEXPR_IF (!IMGUI_NOTIFY_USE_DISMISS_BUTTON && currentToast->getOnButtonPress() == nullptr)
             {
                 currentToast->setWindowFlags(IMGUI_NOTIFY_DEFAULT_TOAST_FLAGS | ImGuiWindowFlags_NoInputs);
             }
@@ -580,6 +803,12 @@ namespace ImGui
 
             // Render over all other windows
             BringWindowToDisplayFront(GetCurrentWindow());
+
+            // Hold the toast while the cursor is over it
+            if (config.pauseOnHover && IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+            {
+                currentToast->delayDismiss(GetIO().DeltaTime);
+            }
 
             // Here we render the toast content
             {
@@ -634,10 +863,11 @@ namespace ImGui
 
                     SetCursorPosX(GetCursorPosX() + (GetWindowSize().x - GetCursorPosX()) * scale);
 
-                    // If the button is pressed, we want to remove the notification
+                    // If the button is pressed, we want to remove the notification.
+                    // Deferred: erasing here would dangle currentToast for the rest of this iteration.
                     if (Button(ICON_FA_XMARK))
                     {
-                        RemoveNotification(i);
+                        expired.push_back((int)i);
                     }
                 }
 
@@ -674,11 +904,21 @@ namespace ImGui
             }
 
             // Save height for next toasts
-            height += GetWindowHeight() + IMGUI_NOTIFY_PADDING_MESSAGE_Y;
+            height += GetWindowHeight() + config.spacing;
 
             // End
             End();
         }
+
+        // Back to front, so the remaining indices stay valid
+        for (int i = expired.Size - 1; i >= 0; --i)
+        {
+            RemoveNotification(expired[i]);
+        }
+    }
+
+    inline void RenderNotifications() {
+        RenderNotifications(notificationConfig);
     }
 }
 
