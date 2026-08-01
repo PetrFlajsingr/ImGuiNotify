@@ -17,8 +17,7 @@ Is a header-only wrapper made to create notifications with [Dear ImGui](https://
 - Hovered toasts stay alive.
 - Anchors can be configured at runtime.
 - Big char buffers were replaced with `ImGuiTextBuffer`.
-- All `NOTIFY_` macro were prefixed with `IMGUI_`.
-- 
+- All `NOTIFY_` macros were prefixed with `IMGUI_`.
 
 ## Latest changes (v0.0.1, v0.0.2 & v0.0.3)
 ### Added
