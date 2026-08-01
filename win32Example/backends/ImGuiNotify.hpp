@@ -21,10 +21,23 @@
 #include <functional>		// For storing the code, which executest on the button click in the notification
 #endif
 
-#include "imgui.h"
-#include "imgui_internal.h"
+#if !defined(IMGUI_NOTIFY_FONT_AWESOME_6_INCLUDE_PATH)
+#define IMGUI_NOTIFY_FONT_AWESOME_6_INCLUDE_PATH "IconsFontAwesome6.h"
+#endif
 
-#include "IconsFontAwesome6.h"
+#if !defined(IMGUI_NOTIFY_IMGUI_INCLUDE_PATH)
+#define IMGUI_NOTIFY_IMGUI_INCLUDE_PATH "imgui.h"
+#endif
+
+#if !defined(IMGUI_NOTIFY_IMGUI_INTERNAL_INCLUDE_PATH)
+#define IMGUI_NOTIFY_IMGUI_INTERNAL_INCLUDE_PATH "imgui_internal.h"
+#endif
+
+#include IMGUI_NOTIFY_IMGUI_INCLUDE_PATH
+#include IMGUI_NOTIFY_IMGUI_INTERNAL_INCLUDE_PATH
+
+
+#include IMGUI_NOTIFY_FONT_AWESOME_6_INCLUDE_PATH
 
 
 
