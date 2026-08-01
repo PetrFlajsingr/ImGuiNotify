@@ -36,20 +36,20 @@
  * CONFIGURATION SECTION Start
 */
 
-#define NOTIFY_MAX_MSG_LENGTH				4096		// Max message content length
-#define NOTIFY_PADDING_X					20.f		// Bottom-left X padding
-#define NOTIFY_PADDING_Y					20.f		// Bottom-left Y padding
-#define NOTIFY_PADDING_MESSAGE_Y			10.f		// Padding Y between each message
-#define NOTIFY_FADE_IN_OUT_TIME				150			// Fade in and out duration
-#define NOTIFY_DEFAULT_DISMISS				3000		// Auto dismiss after X ms (default, applied only of no data provided in constructors)
-#define NOTIFY_OPACITY						0.8f		// 0-1 Toast opacity
-#define NOTIFY_USE_SEPARATOR 				false 		// If true, a separator will be rendered between the title and the content
-#define NOTIFY_USE_DISMISS_BUTTON			true		// If true, a dismiss button will be rendered in the top right corner of the toast
-#define NOTIFY_RENDER_LIMIT					5			// Max number of toasts rendered at the same time. Set to 0 for unlimited
+#define IMGUI_NOTIFY_MAX_MSG_LENGTH				4096		// Max message content length
+#define IMGUI_NOTIFY_PADDING_X					20.f		// Bottom-left X padding
+#define IMGUI_NOTIFY_PADDING_Y					20.f		// Bottom-left Y padding
+#define IMGUI_NOTIFY_PADDING_MESSAGE_Y			10.f		// Padding Y between each message
+#define IMGUI_NOTIFY_FADE_IN_OUT_TIME				150			// Fade in and out duration
+#define IMGUI_NOTIFY_DEFAULT_DISMISS				3000		// Auto dismiss after X ms (default, applied only of no data provided in constructors)
+#define IMGUI_NOTIFY_OPACITY						0.8f		// 0-1 Toast opacity
+#define IMGUI_NOTIFY_USE_SEPARATOR 				false 		// If true, a separator will be rendered between the title and the content
+#define IMGUI_NOTIFY_USE_DISMISS_BUTTON			true		// If true, a dismiss button will be rendered in the top right corner of the toast
+#define IMGUI_NOTIFY_RENDER_LIMIT					5			// Max number of toasts rendered at the same time. Set to 0 for unlimited
 
 // Warning: Requires ImGui docking with multi-viewport enabled
-#ifndef NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
-#define NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW	true		// If true, the notifications will be rendered in the corner of the monitor, otherwise in the corner of the main window
+#ifndef IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
+#define IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW	true		// If true, the notifications will be rendered in the corner of the monitor, otherwise in the corner of the main window
 #endif
 
 /**
@@ -63,10 +63,10 @@
 
 
 
-static const ImGuiWindowFlags NOTIFY_DEFAULT_TOAST_FLAGS = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing;
+static const ImGuiWindowFlags IMGUI_NOTIFY_DEFAULT_TOAST_FLAGS = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing;
 
-#define NOTIFY_NULL_OR_EMPTY(str)		(!str || !strlen(str))
-#define NOTIFY_FORMAT(fn, format, ...)	if (format) {va_list args; va_start(args, format); fn(format, args, ##__VA_ARGS__); va_end(args);}
+#define IMGUI_NOTIFY_NULL_OR_EMPTY(str)		(!str || !strlen(str))
+#define IMGUI_NOTIFY_FORMAT(fn, format, ...)	if (format) {va_list args; va_start(args, format); fn(format, args, ##__VA_ARGS__); va_end(args);}
 
 enum class ImGuiToastType : uint8_t
 {
@@ -105,17 +105,17 @@ enum class ImGuiToastPos : uint8_t
 class ImGuiToast
 {
 private:
-    ImGuiWindowFlags							flags = NOTIFY_DEFAULT_TOAST_FLAGS;
+    ImGuiWindowFlags							flags = IMGUI_NOTIFY_DEFAULT_TOAST_FLAGS;
 
     ImGuiToastType								type = ImGuiToastType::None;
-    char										title[NOTIFY_MAX_MSG_LENGTH];
-    char										content[NOTIFY_MAX_MSG_LENGTH];
+    char										title[IMGUI_NOTIFY_MAX_MSG_LENGTH];
+    char										content[IMGUI_NOTIFY_MAX_MSG_LENGTH];
 
-    int											dismissTime = NOTIFY_DEFAULT_DISMISS;
+    int											dismissTime = IMGUI_NOTIFY_DEFAULT_DISMISS;
     std::chrono::system_clock::time_point		creationTime = std::chrono::system_clock::now();
 
     std::function<void()>						onButtonPress = nullptr; // A lambda variable, which will be executed when button in notification is pressed
-    char 										buttonLabel[NOTIFY_MAX_MSG_LENGTH];
+    char 										buttonLabel[IMGUI_NOTIFY_MAX_MSG_LENGTH];
 
 private:
     // Setters
@@ -145,7 +145,7 @@ public:
      */
     inline void setTitle(const char* format, ...)
     {
-        NOTIFY_FORMAT(this->setTitle, format);
+        IMGUI_NOTIFY_FORMAT(this->setTitle, format);
     }
 
     /**
@@ -156,7 +156,7 @@ public:
      */
     inline void setContent(const char* format, ...)
     {
-        NOTIFY_FORMAT(this->setContent, format);
+        IMGUI_NOTIFY_FORMAT(this->setContent, format);
     }
 
     /**
@@ -198,7 +198,7 @@ public:
     */
     inline void setButtonLabel(const char* format, ...)
     {
-        NOTIFY_FORMAT(this->setButtonLabel, format);
+        IMGUI_NOTIFY_FORMAT(this->setButtonLabel, format);
     }
 
 public:
@@ -335,15 +335,15 @@ public:
     {
         const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(getElapsedTime()).count();
 
-        if (elapsed > NOTIFY_FADE_IN_OUT_TIME + this->dismissTime + NOTIFY_FADE_IN_OUT_TIME)
+        if (elapsed > IMGUI_NOTIFY_FADE_IN_OUT_TIME + this->dismissTime + IMGUI_NOTIFY_FADE_IN_OUT_TIME)
         {
             return ImGuiToastPhase::Expired;
         } else 
-        if (elapsed > NOTIFY_FADE_IN_OUT_TIME + this->dismissTime)
+        if (elapsed > IMGUI_NOTIFY_FADE_IN_OUT_TIME + this->dismissTime)
         {
             return ImGuiToastPhase::FadeOut;
         } else 
-        if (elapsed > NOTIFY_FADE_IN_OUT_TIME)
+        if (elapsed > IMGUI_NOTIFY_FADE_IN_OUT_TIME)
         {
             return ImGuiToastPhase::Wait;
         } else
@@ -363,14 +363,14 @@ public:
 
         if (phase == ImGuiToastPhase::FadeIn)
         {
-            return ((float)elapsed / (float)NOTIFY_FADE_IN_OUT_TIME) * NOTIFY_OPACITY;
+            return ((float)elapsed / (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME) * IMGUI_NOTIFY_OPACITY;
         } else 
         if (phase == ImGuiToastPhase::FadeOut)
         {
-            return (1.f - (((float)elapsed - (float)NOTIFY_FADE_IN_OUT_TIME - (float)this->dismissTime) / (float)NOTIFY_FADE_IN_OUT_TIME)) * NOTIFY_OPACITY;
+            return (1.f - (((float)elapsed - (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME - (float)this->dismissTime) / (float)IMGUI_NOTIFY_FADE_IN_OUT_TIME)) * IMGUI_NOTIFY_OPACITY;
         }
 
-        return 1.f * NOTIFY_OPACITY;
+        return 1.f * IMGUI_NOTIFY_OPACITY;
     }
 
     /**
@@ -404,9 +404,9 @@ public:
      * @brief Creates a new ImGuiToast object with the specified type and dismiss time.
      * 
      * @param type The type of the toast.
-     * @param dismissTime The time in milliseconds after which the toast should be dismissed. Default is NOTIFY_DEFAULT_DISMISS.
+     * @param dismissTime The time in milliseconds after which the toast should be dismissed. Default is IMGUI_NOTIFY_DEFAULT_DISMISS.
      */
-    ImGuiToast(ImGuiToastType type, int dismissTime = NOTIFY_DEFAULT_DISMISS)
+    ImGuiToast(ImGuiToastType type, int dismissTime = IMGUI_NOTIFY_DEFAULT_DISMISS)
     {
         IM_ASSERT(type < ImGuiToastType::COUNT);
 
@@ -428,7 +428,7 @@ public:
      */
     ImGuiToast(ImGuiToastType type, const char* format, ...) : ImGuiToast(type)
     {
-        NOTIFY_FORMAT(this->setContent, format);
+        IMGUI_NOTIFY_FORMAT(this->setContent, format);
     }
 
     /**
@@ -441,7 +441,7 @@ public:
      */
     ImGuiToast(ImGuiToastType type, int dismissTime, const char* format, ...) : ImGuiToast(type, dismissTime)
     {
-        NOTIFY_FORMAT(this->setContent, format);
+        IMGUI_NOTIFY_FORMAT(this->setContent, format);
     }
 
     /**
@@ -456,7 +456,7 @@ public:
      */
     ImGuiToast(ImGuiToastType type, int dismissTime, const char* buttonLabel, const std::function<void()>& onButtonPress, const char* format, ...) : ImGuiToast(type, dismissTime)
     {
-        NOTIFY_FORMAT(this->setContent, format);
+        IMGUI_NOTIFY_FORMAT(this->setContent, format);
 
         this->onButtonPress = onButtonPress;
         this->setButtonLabel(buttonLabel);
@@ -508,8 +508,8 @@ namespace ImGui
                 continue;
             }
 
-            #if NOTIFY_RENDER_LIMIT > 0
-                if (i > NOTIFY_RENDER_LIMIT)
+            #if IMGUI_NOTIFY_RENDER_LIMIT > 0
+                if (i > IMGUI_NOTIFY_RENDER_LIMIT)
                 {
                     continue;
                 }
@@ -541,24 +541,24 @@ namespace ImGui
             //PushStyleColor(ImGuiCol_Text, textColor);
             SetNextWindowBgAlpha(opacity);
 
-            #if NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
+            #if IMGUI_NOTIFY_RENDER_OUTSIDE_MAIN_WINDOW
                 short mainMonitorId = static_cast<ImGuiViewportP*>(GetMainViewport())->PlatformMonitor;
 
                 ImGuiPlatformIO& platformIO = GetPlatformIO();
                 ImGuiPlatformMonitor& monitor = platformIO.Monitors[mainMonitorId];
 
                 // Set notification window position to bottom right corner of the monitor
-                SetNextWindowPos(ImVec2(monitor.WorkPos.x + monitor.WorkSize.x - NOTIFY_PADDING_X, monitor.WorkPos.y + monitor.WorkSize.y - NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+                SetNextWindowPos(ImVec2(monitor.WorkPos.x + monitor.WorkSize.x - IMGUI_NOTIFY_PADDING_X, monitor.WorkPos.y + monitor.WorkSize.y - IMGUI_NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
             #else
                 // Set notification window position to bottom right corner of the main window, considering the main window size and location in relation to the display
                 ImVec2 mainWindowPos = GetMainViewport()->Pos;
-                SetNextWindowPos(ImVec2(mainWindowPos.x + mainWindowSize.x - NOTIFY_PADDING_X, mainWindowPos.y + mainWindowSize.y - NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+                SetNextWindowPos(ImVec2(mainWindowPos.x + mainWindowSize.x - IMGUI_NOTIFY_PADDING_X, mainWindowPos.y + mainWindowSize.y - IMGUI_NOTIFY_PADDING_Y - height), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
             #endif
 
             // Set notification window flags
-            if (!NOTIFY_USE_DISMISS_BUTTON && currentToast->getOnButtonPress() == nullptr)
+            if (!IMGUI_NOTIFY_USE_DISMISS_BUTTON && currentToast->getOnButtonPress() == nullptr)
             {
-                currentToast->setWindowFlags(NOTIFY_DEFAULT_TOAST_FLAGS | ImGuiWindowFlags_NoInputs);
+                currentToast->setWindowFlags(IMGUI_NOTIFY_DEFAULT_TOAST_FLAGS | ImGuiWindowFlags_NoInputs);
             }
 
             Begin(windowName, nullptr, currentToast->getWindowFlags());
@@ -573,7 +573,7 @@ namespace ImGui
                 bool wasTitleRendered = false;
 
                 // If an icon is set
-                if (!NOTIFY_NULL_OR_EMPTY(icon))
+                if (!IMGUI_NOTIFY_NULL_OR_EMPTY(icon))
                 {
                     //Text(icon); // Render icon text
                     TextColored(textColor, "%s", icon);
@@ -581,18 +581,18 @@ namespace ImGui
                 }
 
                 // If a title is set
-                if (!NOTIFY_NULL_OR_EMPTY(title))
+                if (!IMGUI_NOTIFY_NULL_OR_EMPTY(title))
                 {
                     // If a title and an icon is set, we want to render on same line
-                    if (!NOTIFY_NULL_OR_EMPTY(icon))
+                    if (!IMGUI_NOTIFY_NULL_OR_EMPTY(icon))
                         SameLine();
 
                     Text("%s", title); // Render title text
                     wasTitleRendered = true;
                 } else 
-                if (!NOTIFY_NULL_OR_EMPTY(defaultTitle))
+                if (!IMGUI_NOTIFY_NULL_OR_EMPTY(defaultTitle))
                 {
-                    if (!NOTIFY_NULL_OR_EMPTY(icon))
+                    if (!IMGUI_NOTIFY_NULL_OR_EMPTY(icon))
                         SameLine();
 
                     Text("%s", defaultTitle); // Render default title text (ImGuiToastType_Success -> "Success", etc...)
@@ -600,10 +600,10 @@ namespace ImGui
                 }
 
                 // If a dismiss button is enabled
-                if (NOTIFY_USE_DISMISS_BUTTON)
+                if (IMGUI_NOTIFY_USE_DISMISS_BUTTON)
                 {
                     // If a title or content is set, we want to render the button on the same line
-                    if (wasTitleRendered || !NOTIFY_NULL_OR_EMPTY(content))
+                    if (wasTitleRendered || !IMGUI_NOTIFY_NULL_OR_EMPTY(content))
                     {
                         SameLine();
                     }
@@ -627,17 +627,17 @@ namespace ImGui
                 }
 
                 // In case ANYTHING was rendered in the top, we want to add a small padding so the text (or icon) looks centered vertically
-                if (wasTitleRendered && !NOTIFY_NULL_OR_EMPTY(content))
+                if (wasTitleRendered && !IMGUI_NOTIFY_NULL_OR_EMPTY(content))
                 {
                     SetCursorPosY(GetCursorPosY() + 5.f); // Must be a better way to do this!!!!
                 }
 
                 // If a content is set
-                if (!NOTIFY_NULL_OR_EMPTY(content))
+                if (!IMGUI_NOTIFY_NULL_OR_EMPTY(content))
                 {
                     if (wasTitleRendered)
                     {
-                        #if NOTIFY_USE_SEPARATOR
+                        #if IMGUI_NOTIFY_USE_SEPARATOR
                             Separator();
                         #endif
                     }
@@ -659,7 +659,7 @@ namespace ImGui
             }
 
             // Save height for next toasts
-            height += GetWindowHeight() + NOTIFY_PADDING_MESSAGE_Y;
+            height += GetWindowHeight() + IMGUI_NOTIFY_PADDING_MESSAGE_Y;
 
             // End
             End();
