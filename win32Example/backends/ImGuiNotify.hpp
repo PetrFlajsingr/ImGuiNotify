@@ -504,7 +504,7 @@ namespace ImGui
             // Remove toast if expired
             if (currentToast->getPhase() == ImGuiToastPhase::Expired)
             {
-                RemoveNotification(i);
+                RemoveNotification(static_cast<int>(i));
                 continue;
             }
 
