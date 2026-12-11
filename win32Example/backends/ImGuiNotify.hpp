@@ -723,12 +723,11 @@ namespace ImGui
     }
 
     /**
-     * Renders all notifications in the notifications vector.
+     * Renders all notifications in the given vector, into the current ImGui context.
      * Each notification is rendered as a toast window with a title, content and an optional icon.
      * If a notification is expired, it is removed from the vector.
      */
-    inline void RenderNotifications(const ImGuiToastRenderConfig& config)
-    {
+    inline void RenderNotifications(std::vector<ImGuiToast> &notifications, const ImGuiToastRenderConfig &config) {
         ImRect anchorRect;
         ImGuiID anchorViewportId = 0;
         const bool anchorVisible = GetNotificationAnchorRect(config, anchorRect, anchorViewportId);
@@ -919,11 +918,13 @@ namespace ImGui
             End();
         }
 
-        for (int i = expired.Size - 1; i >= 0; --i)
-        {
-            RemoveNotification(expired[i]);
-        }
+        for (int i = expired.Size - 1; i >= 0; --i) { notifications.erase(notifications.begin() + expired[i]); }
     }
+
+    /**
+     * Renders the global notifications vector.
+     */
+    inline void RenderNotifications(const ImGuiToastRenderConfig &config) { RenderNotifications(notifications, config); }
 
     inline void RenderNotifications() {
         RenderNotifications(notificationConfig);
